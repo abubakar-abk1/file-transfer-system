@@ -5,6 +5,9 @@
 #include <netinet/in.h>
 #include <fstream>
 
+void recv_file(int client_fd);
+void send_file(int client_fd);
+
 int main() {
     int server_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (server_fd < 0) {
@@ -39,7 +42,18 @@ int main() {
         return 1;
     }
 
-    // --- Receive filename ---
+    int choice;
+    recv(client_fd, &choice, sizeof(choice),0);
+    if(choice == 1){
+        recv_file(client_fd);
+    }else{
+        send_file(client_fd);
+    }
+    close(server_fd);
+    return 0;
+}
+
+void recv_file(int client_fd){
     uint32_t name_len;
     recv(client_fd, &name_len, sizeof(name_len), 0);
     std::string filename(name_len, '\0');
@@ -49,8 +63,7 @@ int main() {
     if (!file) {
         perror("file not open");
         close(client_fd);
-        close(server_fd);
-        return 1;
+        return;
     }
 
     // --- Receive file contents ---
@@ -62,8 +75,29 @@ int main() {
 
     file.close();
     close(client_fd);
-    close(server_fd);
 
    std::cout << "File received and saved as recv_" << filename << "\n";
-    return 0;
+}
+
+void send_file(int client_fd){
+    uint32_t name_len;
+    recv(client_fd, &name_len, sizeof(name_len), 0);
+    std::string filename(name_len, '\0');
+    recv(client_fd, filename.data(), name_len, 0);
+    std::ifstream file(filename, std::ios::binary);
+
+    if(!file) {
+        std::cerr<<"file does not exist.";
+        return;
+    }
+
+    char buffer[1024];
+    while(file.read(buffer, sizeof(buffer)) || file.gcount() > 0){
+        send(client_fd, buffer, file.gcount(),0);
+    }
+
+    file.close();
+    std::cout<<"file sent successfully";
+
+    close(client_fd);
 }
